@@ -1,8 +1,31 @@
-const quotes = [
-  { text: "The only limit to our realization of tomorrow is our doubts of today.", category: "Motivation" },
-  { text: "Do not take life too seriously. You will never get out of it alive.", category: "Humor" },
-  { text: "Life is what happens when you're busy making other plans.", category: "Life" }
-];
+let quotes = [];
+
+function saveQuotes() {
+  localStorage.setItem('quotes', JSON.stringify(quotes));
+}
+
+function loadQuotes() {
+  const stored = localStorage.getItem('quotes');
+  if (stored) {
+    quotes = JSON.parse(stored);
+  } else {
+    quotes = [
+      { text: "The only limit to our realization of tomorrow is our doubts of today.", category: "Motivation" },
+      { text: "Do not take life too seriously. You will never get out of it alive.", category: "Humor" },
+      { text: "Life is what happens when you're busy making other plans.", category: "Life" }
+    ];
+    saveQuotes();
+  }
+}
+
+function saveLastViewedQuote(quote) {
+  sessionStorage.setItem('lastViewedQuote', JSON.stringify(quote));
+}
+
+function getLastViewedQuote() {
+  const stored = sessionStorage.getItem('lastViewedQuote');
+  return stored ? JSON.parse(stored) : null;
+}
 
 function populateCategories() {
   const categories = [...new Set(quotes.map(q => q.category))];
@@ -31,6 +54,7 @@ function showRandomQuote() {
 
   const randomQuote = filteredQuotes[Math.floor(Math.random() * filteredQuotes.length)];
   quoteDisplay.textContent = `"${randomQuote.text}" – ${randomQuote.category}`;
+  saveLastViewedQuote(randomQuote);
 }
 
 function addQuote() {
@@ -48,20 +72,19 @@ function addQuote() {
   quotes.push({ text, category });
   textInput.value = '';
   categoryInput.value = '';
+  saveQuotes();
   populateCategories();
   showRandomQuote();
 }
 
 function createAddQuoteForm() {
-  // Show New Quote Button
-  const button = document.createElement('button');
-  button.id = "newQuote";
-  button.textContent = "Show New Quote";
-  button.addEventListener('click', showRandomQuote);
-  document.body.appendChild(button);
+  const controls = document.getElementById('controls');
 
-  // New Quote Inputs
-  const formDiv = document.createElement('div');
+  const categorySelect = document.createElement('select');
+  categorySelect.id = "categoryFilter";
+  categorySelect.innerHTML = `<option value="">All Categories</option>`;
+  categorySelect.addEventListener('change', showRandomQuote);
+  controls.appendChild(categorySelect);
 
   const quoteInput = document.createElement('input');
   quoteInput.id = "newQuoteText";
@@ -73,30 +96,62 @@ function createAddQuoteForm() {
   categoryInput.type = "text";
   categoryInput.placeholder = "Enter quote category";
 
-  const addButton = document.createElement('button');
-  addButton.textContent = "Add Quote";
-  addButton.addEventListener('click', addQuote);
+  const addBtn = document.createElement('button');
+  addBtn.textContent = "Add Quote";
+  addBtn.addEventListener('click', addQuote);
 
-  formDiv.appendChild(quoteInput);
-  formDiv.appendChild(categoryInput);
-  formDiv.appendChild(addButton);
+  const showBtn = document.createElement('button');
+  showBtn.id = "newQuote";
+  showBtn.textContent = "Show New Quote";
+  showBtn.addEventListener('click', showRandomQuote);
 
-  document.body.appendChild(formDiv);
+  controls.appendChild(quoteInput);
+  controls.appendChild(categoryInput);
+  controls.appendChild(addBtn);
+  controls.appendChild(showBtn);
 }
 
-// Create select dropdown dynamically too
-function createCategoryFilter() {
-  const select = document.createElement('select');
-  select.id = "categoryFilter";
-  select.innerHTML = `<option value="">All Categories</option>`;
-  select.addEventListener('change', showRandomQuote);
-  document.body.insertBefore(select, document.getElementById('quoteDisplay'));
+function exportToJsonFile() {
+  const dataStr = JSON.stringify(quotes, null, 2);
+  const blob = new Blob([dataStr], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "quotes.json";
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
-// Initial Setup
+function importFromJsonFile(event) {
+  const fileReader = new FileReader();
+  fileReader.onload = function(event) {
+    try {
+      const importedQuotes = JSON.parse(event.target.result);
+      if (Array.isArray(importedQuotes)) {
+        quotes.push(...importedQuotes);
+        saveQuotes();
+        populateCategories();
+        alert('Quotes imported successfully!');
+      } else {
+        alert('Invalid JSON format');
+      }
+    } catch (e) {
+      alert('Failed to parse JSON file.');
+    }
+  };
+  fileReader.readAsText(event.target.files[0]);
+}
+
 window.onload = function () {
-  createCategoryFilter();
-  populateCategories();
-  showRandomQuote();
+  loadQuotes();
   createAddQuoteForm();
+  populateCategories();
+
+  const lastQuote = getLastViewedQuote();
+  if (lastQuote) {
+    document.getElementById('quoteDisplay').textContent = `"${lastQuote.text}" – ${lastQuote.category}`;
+  } else {
+    showRandomQuote();
+  }
 };
