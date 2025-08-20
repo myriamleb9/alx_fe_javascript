@@ -22,18 +22,23 @@ function showRandomQuote() {
     ? quotes.filter(q => q.category === selectedCategory)
     : quotes;
 
+  const quoteDisplay = document.getElementById('quoteDisplay');
+
   if (filteredQuotes.length === 0) {
-    document.getElementById('quoteDisplay').textContent = "No quotes available in this category.";
+    quoteDisplay.textContent = "No quotes available in this category.";
     return;
   }
 
   const randomQuote = filteredQuotes[Math.floor(Math.random() * filteredQuotes.length)];
-  document.getElementById('quoteDisplay').textContent = `"${randomQuote.text}" – ${randomQuote.category}`;
+  quoteDisplay.textContent = `"${randomQuote.text}" – ${randomQuote.category}`;
 }
 
 function addQuote() {
-  const text = document.getElementById('newQuoteText').value.trim();
-  const category = document.getElementById('newQuoteCategory').value.trim();
+  const textInput = document.getElementById('newQuoteText');
+  const categoryInput = document.getElementById('newQuoteCategory');
+
+  const text = textInput.value.trim();
+  const category = categoryInput.value.trim();
 
   if (text === "" || category === "") {
     alert("Please fill in both the quote and the category!");
@@ -41,15 +46,57 @@ function addQuote() {
   }
 
   quotes.push({ text, category });
-  document.getElementById('newQuoteText').value = '';
-  document.getElementById('newQuoteCategory').value = '';
+  textInput.value = '';
+  categoryInput.value = '';
   populateCategories();
-  showRandomQuote(); // Optional: immediately show the new quote
+  showRandomQuote();
 }
 
-document.getElementById('newQuote').addEventListener('click', showRandomQuote);
-document.getElementById('categoryFilter').addEventListener('change', showRandomQuote);
+function createAddQuoteForm() {
+  // Show New Quote Button
+  const button = document.createElement('button');
+  button.id = "newQuote";
+  button.textContent = "Show New Quote";
+  button.addEventListener('click', showRandomQuote);
+  document.body.appendChild(button);
 
-// Initialize
-populateCategories();
-showRandomQuote();
+  // New Quote Inputs
+  const formDiv = document.createElement('div');
+
+  const quoteInput = document.createElement('input');
+  quoteInput.id = "newQuoteText";
+  quoteInput.type = "text";
+  quoteInput.placeholder = "Enter a new quote";
+
+  const categoryInput = document.createElement('input');
+  categoryInput.id = "newQuoteCategory";
+  categoryInput.type = "text";
+  categoryInput.placeholder = "Enter quote category";
+
+  const addButton = document.createElement('button');
+  addButton.textContent = "Add Quote";
+  addButton.addEventListener('click', addQuote);
+
+  formDiv.appendChild(quoteInput);
+  formDiv.appendChild(categoryInput);
+  formDiv.appendChild(addButton);
+
+  document.body.appendChild(formDiv);
+}
+
+// Create select dropdown dynamically too
+function createCategoryFilter() {
+  const select = document.createElement('select');
+  select.id = "categoryFilter";
+  select.innerHTML = `<option value="">All Categories</option>`;
+  select.addEventListener('change', showRandomQuote);
+  document.body.insertBefore(select, document.getElementById('quoteDisplay'));
+}
+
+// Initial Setup
+window.onload = function () {
+  createCategoryFilter();
+  populateCategories();
+  showRandomQuote();
+  createAddQuoteForm();
+};
