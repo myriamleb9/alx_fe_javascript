@@ -27,23 +27,13 @@ function getLastViewedQuote() {
   return stored ? JSON.parse(stored) : null;
 }
 
-function populateCategories() {
-  const categories = [...new Set(quotes.map(q => q.category))];
-  const select = document.getElementById('categoryFilter');
-  select.innerHTML = `<option value="">All Categories</option>`;
-  categories.forEach(cat => {
-    const opt = document.createElement('option');
-    opt.value = cat;
-    opt.textContent = cat;
-    select.appendChild(opt);
-  });
-}
-
-function showRandomQuote() {
+function filterQuotes() {
   const selectedCategory = document.getElementById('categoryFilter').value;
-  const filteredQuotes = selectedCategory 
-    ? quotes.filter(q => q.category === selectedCategory)
-    : quotes;
+  localStorage.setItem('selectedCategory', selectedCategory);
+
+  const filteredQuotes = selectedCategory === "all"
+    ? quotes
+    : quotes.filter(q => q.category === selectedCategory);
 
   const quoteDisplay = document.getElementById('quoteDisplay');
 
@@ -53,6 +43,37 @@ function showRandomQuote() {
   }
 
   const randomQuote = filteredQuotes[Math.floor(Math.random() * filteredQuotes.length)];
+  quoteDisplay.textContent = `"${randomQuote.text}" – ${randomQuote.category}`;
+  saveLastViewedQuote(randomQuote);
+}
+
+function populateCategories() {
+  const categories = [...new Set(quotes.map(q => q.category))];
+  const select = document.getElementById('categoryFilter');
+
+  select.innerHTML = `<option value="all">All Categories</option>`;
+  categories.forEach(cat => {
+    const opt = document.createElement('option');
+    opt.value = cat;
+    opt.textContent = cat;
+    select.appendChild(opt);
+  });
+
+  const lastSelected = localStorage.getItem('selectedCategory');
+  if (lastSelected) {
+    select.value = lastSelected;
+    filterQuotes();
+  }
+}
+
+function showRandomQuote() {
+  const quoteDisplay = document.getElementById('quoteDisplay');
+  if (quotes.length === 0) {
+    quoteDisplay.textContent = "No quotes available.";
+    return;
+  }
+
+  const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
   quoteDisplay.textContent = `"${randomQuote.text}" – ${randomQuote.category}`;
   saveLastViewedQuote(randomQuote);
 }
@@ -74,7 +95,7 @@ function addQuote() {
   categoryInput.value = '';
   saveQuotes();
   populateCategories();
-  showRandomQuote();
+  filterQuotes();
 }
 
 function createAddQuoteForm() {
@@ -82,8 +103,8 @@ function createAddQuoteForm() {
 
   const categorySelect = document.createElement('select');
   categorySelect.id = "categoryFilter";
-  categorySelect.innerHTML = `<option value="">All Categories</option>`;
-  categorySelect.addEventListener('change', showRandomQuote);
+  categorySelect.innerHTML = `<option value="all">All Categories</option>`;
+  categorySelect.addEventListener('change', filterQuotes);
   controls.appendChild(categorySelect);
 
   const quoteInput = document.createElement('input');
@@ -132,6 +153,7 @@ function importFromJsonFile(event) {
         quotes.push(...importedQuotes);
         saveQuotes();
         populateCategories();
+        filterQuotes();
         alert('Quotes imported successfully!');
       } else {
         alert('Invalid JSON format');
