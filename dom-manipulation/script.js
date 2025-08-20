@@ -1,5 +1,7 @@
 let quotes = [];
 
+const MOCK_API_URL = "https://jsonplaceholder.typicode.com/posts";
+
 function saveQuotes() {
   localStorage.setItem('quotes', JSON.stringify(quotes));
 }
@@ -90,10 +92,12 @@ function addQuote() {
     return;
   }
 
-  quotes.push({ text, category });
+  const newQuote = { text, category };
+  quotes.push(newQuote);
+  saveQuotes();
+  postQuotesToServer([newQuote]);
   textInput.value = '';
   categoryInput.value = '';
-  saveQuotes();
   populateCategories();
   filterQuotes();
 }
@@ -165,6 +169,87 @@ function importFromJsonFile(event) {
   fileReader.readAsText(event.target.files[0]);
 }
 
+// ----------------------------
+// SERVER SYNC & CONFLICT HANDLING
+// ----------------------------
+
+async function fetchQuotesFromServer() {
+  try {
+    const res = await fetch(MOCK_API_URL);
+    const data = await res.json();
+    const serverQuotes = data.slice(0, 5).map(post => ({
+      text: post.title,
+      category: "Server"
+    }));
+    return serverQuotes;
+  } catch (err) {
+    console.error("Failed to fetch from server", err);
+    return [];
+  }
+}
+
+async function postQuotesToServer(newQuotes) {
+  try {
+    await fetch(MOCK_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newQuotes)
+    });
+    console.log("Posted new quotes to server (mock)");
+  } catch (err) {
+    console.error("Failed to post to server", err);
+  }
+}
+
+async function syncQuotes() {
+  const serverQuotes = await fetchQuotesFromServer();
+  const mergedQuotes = mergeQuotes(serverQuotes, quotes);
+  quotes = mergedQuotes;
+
+  saveQuotes();
+  populateCategories();
+  filterQuotes();
+  notifyUser("Quotes synced with server.");
+}
+
+function mergeQuotes(server, local) {
+  const seen = new Set();
+  const combined = [...server, ...local];
+
+  return combined.filter(q => {
+    const key = `${q.text}-${q.category}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function notifyUser(message) {
+  let notif = document.getElementById("syncNotif");
+  if (!notif) {
+    notif = document.createElement("div");
+    notif.id = "syncNotif";
+    notif.style.position = "fixed";
+    notif.style.bottom = "10px";
+    notif.style.right = "10px";
+    notif.style.background = "#f8d775";
+    notif.style.padding = "10px 20px";
+    notif.style.border = "1px solid #aaa";
+    notif.style.borderRadius = "5px";
+    notif.style.zIndex = "999";
+    document.body.appendChild(notif);
+  }
+  notif.textContent = message;
+  setTimeout(() => { notif.remove(); }, 4000);
+}
+
+// Periodic sync every 30 seconds
+setInterval(syncQuotes, 30000);
+
+// ----------------------------
+// INIT
+// ----------------------------
+
 window.onload = function () {
   loadQuotes();
   createAddQuoteForm();
@@ -176,4 +261,6 @@ window.onload = function () {
   } else {
     showRandomQuote();
   }
+
+  syncQuotes();
 };
